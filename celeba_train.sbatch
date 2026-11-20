@@ -5,7 +5,7 @@
 #   module swap cluster/joltik && mkdir -p logs && sbatch celeba_train.sbatch
 # Train only one config, e.g. beta=4:  sbatch --array=1 celeba_train.sbatch
 #SBATCH --job-name=celeba
-#SBATCH --array=0-3
+#SBATCH --array=0-9
 #SBATCH --gres=gpu:1                    # if rejected, try: --gpus-per-node=1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=24G
@@ -26,13 +26,12 @@ source "$VSC_DATA/venvs/bvae_2023a/bin/activate"
 set -euo pipefail
 export PYTHONUNBUFFERED=1
 
-DATA_ROOT="${DATA_ROOT:-$VSC_DATA/CelebA}"     # CHANGE if your CelebA folder is elsewhere
 OUT_ROOT="$VSC_DATA/runs/celeba"
 SEED=0
 EPOCHS=20
 LATENT=32
 
-CONFIGS=("vae 0.01" "vae 0.1" "vae 0.25" "vae 0.5" "vae 1" "vae 2" "vae 4" "vae 8" "vae 16")
+CONFIGS=("vae 0.01" "vae 0.1" "vae 0.25" "vae 0.5" "vae 1" "vae 2" "vae 4" "vae 8" "vae 16" "ae 0")
 read -r KIND BETA <<< "${CONFIGS[$SLURM_ARRAY_TASK_ID]}"
 if [ "$KIND" = "ae" ]; then NAME="ae_seed${SEED}"; else NAME="vae_beta${BETA}_seed${SEED}"; fi
 echo "Task $SLURM_ARRAY_TASK_ID -> model=$KIND beta=$BETA seed=$SEED -> $OUT_ROOT/$NAME"
@@ -44,10 +43,20 @@ python -c "import torch, torchvision; print('torch', torch.__version__, '| torch
 python -c "import sys, torch; sys.exit(0 if torch.cuda.is_available() else 1)" \
   || { echo "ERROR: no CUDA GPU visible in this job"; exit 1; }
 
+echo "== extract CelebA to node-local disk =="
+: "${TMPDIR:?TMPDIR is not set in this job}"
+echo "TMPDIR=$TMPDIR"; df -h "$TMPDIR"
 mkdir -p "$TMPDIR/celeba"
-tar -xzf "$VSC_DATA/CelebA_compressed.tar.gz -C $TMPDIR/celeba"
-DATA_ROOT="$TMPDIR/celeba/<folder that contains the files>"
+tar -xzf "$VSC_DATA/CelebA_compressed.tar.gz" -C "$TMPDIR/celeba"     # gives img_align_celeba/ + list_eval_partition.txt
+# Optional labels: put list_attr_celeba.txt in $VSC_DATA and it is copied here (training itself does not need it)
+if [ -f "$VSC_DATA/list_attr_celeba.txt" ]; then
+  cp "$VSC_DATA/list_attr_celeba.txt" "$TMPDIR/celeba/"
+else
+  echo "NOTE: no list_attr_celeba.txt found -> training without labels (latents saved without labels)"
+fi
 
+DATA_ROOT="$TMPDIR/celeba"
+ls "$DATA_ROOT"
 echo "== data pre-flight (fails fast if the CelebA layout is not found) =="
 python - <<EOF
 import sys
