@@ -15,7 +15,6 @@ import torch
 from PIL import Image
 from torch.utils.data import Dataset
 
-
 PathLike = Union[str, Path]
 IMAGE_SIZE = 64
 
@@ -126,7 +125,8 @@ class CelebA(Dataset):
 	def __getitem__(self, index: int):
 		filename = self.samples[index]
 		with Image.open(self.image_dir / filename) as image:
-			image = image.convert("RGB").resize((IMAGE_SIZE, IMAGE_SIZE), Image.Resampling.BILINEAR)
+            image = image.convert("RGB").crop((15, 35, 163, 183)).resize((IMAGE_SIZE, IMAGE_SIZE), Image.Resampling.BILINEAR)
+
 		if self.transform is not None:
 			image = self.transform(image)
 		else:
