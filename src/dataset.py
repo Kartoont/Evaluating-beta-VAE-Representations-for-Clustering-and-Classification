@@ -156,7 +156,7 @@ __all__ = ["CelebA", "get_celeba_datasets"]
 if __name__ == "__main__":
 	import matplotlib.pyplot as plt
 
-	root_dir = "path/to/celeba"  # Replace with the actual path to the CelebA dataset
+	root_dir = "../data/CelebA"  # Replace with the actual path to the CelebA dataset
 	datasets = get_celeba_datasets(root_dir)
 
 	for split_name, dataset in zip(["train", "val", "test"], datasets):

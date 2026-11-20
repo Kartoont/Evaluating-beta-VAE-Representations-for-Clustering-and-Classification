@@ -22,6 +22,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
+print("CUDA available:", torch.cuda.is_available())
 from torch.utils.data import DataLoader, Dataset, TensorDataset, random_split
 
 from models import build_model
