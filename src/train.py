@@ -1,10 +1,11 @@
-"""Train a (beta-)VAE or plain autoencoder on MNIST, CelebA, or random data.
+"""Train a (beta-)VAE or plain autoencoder on MNIST, CelebA, ISIC 2019, or random data.
 
 Examples::
 
 	python src/train.py --dataset mnist --beta 4 --seed 0 --epochs 20
 	python src/train.py --dataset celeba --data_root data/CelebA --beta 4 --seed 0
 	python src/train.py --dataset celeba --data_root data/CelebA --model ae --seed 0
+	python src/train.py --dataset isic --isic_file $VSC_DATA/isic2019_64.npz --beta 4 --seed 0
 
 Every run writes to ``<output_dir>`` (default ``runs/<dataset>/<model>_beta<b>_seed<s>``):
 config.json, history.csv, metrics.json, model.pt, recon.png and the encoded
@@ -22,6 +23,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
+
 print("CUDA available:", torch.cuda.is_available())
 from torch.utils.data import DataLoader, Dataset, TensorDataset, random_split
 
@@ -33,9 +35,10 @@ ACTIVE_THRESHOLD = 0.01  # a latent dim is "active" if Var_x[mu_i(x)] exceeds th
 
 def build_parser() -> argparse.ArgumentParser:
 	p = argparse.ArgumentParser(description="Train a beta-VAE.")
-	p.add_argument("--dataset", choices=("mnist", "celeba", "random"), default="mnist")
+	p.add_argument("--dataset", choices=("mnist", "celeba", "isic", "random"), default="mnist")
 	p.add_argument("--data_root", type=Path, default=Path("data"))
 	p.add_argument("--download", action="store_true", help="download MNIST (needs internet)")
+	p.add_argument("--isic_file", type=Path, default=None, help="preprocessed ISIC file from prepare_isic.py")
 	p.add_argument("--model", choices=("vae", "ae"), default="vae")
 	p.add_argument("--beta", type=float, default=1.0)
 	p.add_argument("--seed", type=int, default=0)
@@ -70,6 +73,12 @@ def get_data(args: argparse.Namespace) -> tuple[Dataset, Dataset, Dataset, int]:
 	if args.dataset == "celeba":
 		from dataset import get_celeba_datasets
 		train, val, test = get_celeba_datasets(args.data_root)  # official identity-disjoint split
+		return train, val, test, 3
+	if args.dataset == "isic":
+		from isic_data import get_isic_datasets
+		if args.isic_file is None:
+			raise ValueError("--isic_file is required for --dataset isic")
+		train, val, test = get_isic_datasets(args.isic_file)  # lesion-grouped split stored in the file
 		return train, val, test, 3
 	g = torch.Generator().manual_seed(SPLIT_SEED)  # random data: smoke test only
 	make = lambda n: TensorDataset(torch.rand(n, 3, 64, 64, generator=g), torch.zeros(n, dtype=torch.long))
