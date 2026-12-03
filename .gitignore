@@ -4,3 +4,6 @@ data/
 outputs/
 *.py[cod]
 *.pth
+
+runs/
+trained_models/
